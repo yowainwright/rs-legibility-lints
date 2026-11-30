@@ -27,7 +27,9 @@ jobs:
         run: rustup show active-toolchain
 
       - name: Install Codependence
-        run: brew install yowainwright/tap/codependence
+        run: |
+          npm install --global codependence@1.1.1
+          codependence --version
 
       - name: Update dependencies
         run: |
