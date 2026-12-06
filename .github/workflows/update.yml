@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: dependency-updates
+  cancel-in-progress: false
+
 defaults:
   run:
     shell: bash
@@ -26,26 +30,33 @@ jobs:
       - name: Install pinned toolchain
         run: rustup show active-toolchain
 
-      - name: Install Codependence
+      - name: Update Cargo lockfile
+        id: update_cargo
+        run: cargo update
+
+      - name: Install workflow updater
         run: |
           npm install --global codependence@1.1.1
           codependence --version
 
-      - name: Update dependencies
+      - name: Update workflow dependencies
+        id: update_workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           codependence --update --language github-actions
-          cargo update
 
       - name: Create pull request
+        if: ${{ !cancelled() && steps.update_cargo.outcome == 'success' }}
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1  # v8.1.1
         with:
           token: ${{ secrets.CODEPENDENCE_TOKEN }}
           branch: update-dependencies
           delete-branch: true
           add-paths: |
-            .github/workflows/*.yml
             Cargo.lock
+            ${{ steps.update_workflows.outcome == 'success' && '.github/workflows/*.yml' || '' }}
           title: "chore: update dependencies"
           commit-message: "chore: update dependencies"
           body: |
